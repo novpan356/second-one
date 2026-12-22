@@ -975,3 +975,75 @@ body>.stage-overlay{opacity:1}
  #archive .project-grid:not(.list-view) .project-caption h3{font-size:14px}
 }
 
+
+/* Carry the projector's orange through the index and into the contact spread. */
+#archive,#about,.contact-section,#contact-dialog{
+ --mark:var(--coral);
+ --soft-mark:color-mix(in srgb,var(--mark) 12%,var(--cine-paper));
+}
+#archive ::selection,#about ::selection,#contact-dialog ::selection{color:#131313;background:#ff956f}
+#archive .folio-title:after,#about .about-copy h2:after{
+ content:"";display:inline-block;vertical-align:baseline;margin-left:.075em;
+ width:.15em;height:.15em;border-radius:50%;background:var(--mark)
+}
+#archive .archive-toolbar,#archive .archive-bottom{
+ background:linear-gradient(var(--mark),var(--mark)) top left / clamp(38px,4vw,88px) 2px no-repeat
+}
+#archive .view-switch button[aria-pressed=true]{color:#171717;background:var(--mark);box-shadow:none}
+#archive .search-box:focus-within span,#archive .project-card:is(:hover,:focus-within) .project-caption h3 a span{color:var(--mark)}
+#archive .project-grid:not(.list-view) .project-card .media-badge{background:#08090ccc;border-color:#ffffff4d}
+#archive .project-card .media-badge i{border-left-color:#ff7047;transition:border-color .25s}
+#archive .project-card:is(:hover,:focus-within) .media-badge i{border-left-color:#171717}
+#archive .project-grid:not(.list-view) .project-card:is(:hover,:focus-within) .media-badge{background:var(--mark);color:#121212;border-color:transparent}
+#archive .project-caption h3 a span{transition:color .25s,transform .32s}
+#archive .strip-film:hover,#archive .strip-film:focus-visible{border-color:var(--mark)}
+#about.about{
+ --fade-height:clamp(78px,9vw,155px);
+ max-width:none;padding-inline:max(var(--edge),calc((100vw - 1920px)/2));padding-bottom:calc(var(--fade-height) + 3vw);
+ background:linear-gradient(to bottom,var(--cine-paper),var(--soft-mark) 39%,color-mix(in srgb,var(--mark) 48%,var(--cine-paper)) 74%,var(--mark)) bottom / 100% var(--fade-height) no-repeat,var(--cine-paper)
+}
+#about .about-image{position:relative}
+#about .studio-portrait img{object-fit:cover;object-position:50% 47%}
+#about #bio{text-wrap:balance}
+#about .studio-portrait{background:color-mix(in srgb,#ede9e0 92%,var(--mark))}
+#about .studio-portrait:before,#about .studio-portrait:after{
+ content:"";position:absolute;z-index:1;pointer-events:none;
+ width:clamp(18px,2.2vw,44px);aspect-ratio:1;border:solid var(--mark)
+}
+#about .studio-portrait:before{left:5%;top:6%;border-width:3px 0 0 3px}
+#about .studio-portrait:after{bottom:6%;right:5%;border-width:0 3px 3px 0}
+#about .about-copy .eyebrow,#contact-dialog .eyebrow{display:flex;align-items:center;gap:13px}
+#about .about-copy .eyebrow:before,#contact-dialog .eyebrow:before{
+ content:"";width:38px;height:2px;background:var(--mark)
+}
+#about .text-link{
+ border:none;background:var(--mark);color:#141414;font-size:15px;font-weight:500;line-height:1.3;
+ padding:12px 20px;gap:24px;border-radius:30px;transition:background .3s,color .3s
+}
+#about .text-link span{font:21px/1 var(--sans);transition:transform .3s}
+#about .text-link:hover{background:var(--cine-ink);color:var(--cine-paper)}
+#about .text-link:hover span{transform:translate(2px,-2px)}
+main .contact-section{padding-top:clamp(26px,3.4vw,70px)}
+main .contact-section>button{
+ width:100%;gap:.18em;letter-spacing:-.064em;align-items:center;line-height:1.05;
+ font-size:15.6vw;justify-content:start
+}
+main .contact-section>button em{letter-spacing:-.045em}
+main .contact-section>button>span{
+ flex:none;position:static;margin:0 .045em 0 auto;font-size:1em;color:transparent;
+ line-height:0;width:.73em;aspect-ratio:1;background:#111;
+ clip-path:polygon(12% 0,100% 0,100% 88%,91% 88%,91% 15%,6.4% 100%,0 93.6%,84.5% 9%,12% 9%)
+}
+main .contact-section>button:hover>span{transform:translate(4%,-4%)}
+#contact-dialog #copy-email{border-color:var(--mark)}
+#contact-dialog .dialog-close:hover{background:var(--mark);color:#121212}
+body>footer .brand-dot{color:var(--coral)}
+@media(max-width:760px){
+ #archive .folio-title{font-size:10.1vw}
+ #about.about{--fade-height:74px;padding-bottom:106px}
+ #about .text-link{font-size:14px;gap:20px;padding:12px 18px}
+ #about .studio-portrait:before,#about .studio-portrait:after{border-width:2px 0 0 2px}
+ #about .studio-portrait:after{border-width:0 2px 2px 0}
+ main .contact-section .eyebrow{font-size:11px}
+}
+@media(max-width:380px){#archive .folio-title{font-size:9.65vw}}
