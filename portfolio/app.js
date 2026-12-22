@@ -143,9 +143,9 @@ function renderFilmStrip(){
   filmStrip.classList.toggle('single-preview',previews.length===1);
   filmStrip.innerHTML=`
    <a class="strip-link" href="#ai-films" aria-haspopup="dialog" aria-label="进入 AI 影像合集，共 ${films.length} 部">
-    <span class="gate-count">AI 影像合集 &nbsp; / &nbsp; ${String(films.length).padStart(2,'0')}</span>
     <span class="gate-name">AI <em>Films</em></span>
-    <span class="gate-action">进入合集 <span>↗</span></span>
+    <span class="gate-count">AI 影像 <small>${String(films.length).padStart(2,'0')}</small></span>
+    <span class="gate-action"><b>进入合集</b><span aria-hidden="true">↗</span></span>
    </a>
    <div class="gate-clips">${previews.map(p=>`<button class="strip-film" data-film-index="${films.indexOf(p)}" aria-haspopup="dialog" aria-label="播放 AI 影像 ${escapeHTML(p.english||p.title)} ${escapeHTML(p.duration)}">
     <img src="${escapeHTML(p.preview||p.cover)}" alt="" decoding="async" draggable="false">
@@ -173,9 +173,6 @@ function renderProjects(){
    </div>
   </article>`;
  }).join('');
- if(view==='list'||!list.length)holder.before(filmStrip);
- else holder.firstElementChild.after(filmStrip);
- holder.classList.toggle('with-gate',!filmStrip.hidden);
  $('#empty').hidden=shown>0;$('#shown-count').textContent=String(shown).padStart(2,'0')+' '+copy('selectedSuffix','SELECTED PROJECTS');$('#result-status').textContent=`显示 ${shown} 件作品`;
  document.querySelectorAll('[data-filter]').forEach(b=>{const active=b.dataset.filter===filter;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
 }
