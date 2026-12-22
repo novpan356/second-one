@@ -979,7 +979,6 @@ body>.stage-overlay{opacity:1}
 /* Carry the projector's orange through the index and into the contact spread. */
 #archive,#about,.contact-section,#contact-dialog{
  --mark:var(--coral);
- --soft-mark:color-mix(in srgb,var(--mark) 12%,var(--cine-paper));
 }
 #archive ::selection,#about ::selection,#contact-dialog ::selection{color:#131313;background:#ff956f}
 #archive .folio-title:after,#about .about-copy h2:after{
@@ -998,9 +997,7 @@ body>.stage-overlay{opacity:1}
 #archive .project-caption h3 a span{transition:color .25s,transform .32s}
 #archive .strip-film:hover,#archive .strip-film:focus-visible{border-color:var(--mark)}
 #about.about{
- --fade-height:clamp(78px,9vw,155px);
- max-width:none;padding-inline:max(var(--edge),calc((100vw - 1920px)/2));padding-bottom:calc(var(--fade-height) + 3vw);
- background:linear-gradient(to bottom,var(--cine-paper),var(--soft-mark) 39%,color-mix(in srgb,var(--mark) 48%,var(--cine-paper)) 74%,var(--mark)) bottom / 100% var(--fade-height) no-repeat,var(--cine-paper)
+ max-width:none;padding-inline:max(var(--edge),calc((100vw - 1920px)/2));padding-bottom:clamp(76px,9vw,160px)
 }
 #about .about-image{position:relative}
 #about .studio-portrait img{object-fit:cover;object-position:50% 47%}
@@ -1023,7 +1020,36 @@ body>.stage-overlay{opacity:1}
 #about .text-link span{font:21px/1 var(--sans);transition:transform .3s}
 #about .text-link:hover{background:var(--cine-ink);color:var(--cine-paper)}
 #about .text-link:hover span{transform:translate(2px,-2px)}
+/* A single colour across the viewport, including the fixed navigation. */
+body{
+ --contact-progress:0;
+ --wash:color-mix(in srgb,var(--coral) calc(100% * var(--contact-progress)),var(--cine-paper));
+ --night-ink:var(--global-dark);
+ --light-text:clamp(0,calc((.795 - var(--contact-progress)) * 1000),1);
+ --wash-ink:color-mix(in srgb,#fff calc(var(--night-ink) * var(--light-text) * 100%),#101112);
+ --wash-accent:color-mix(in srgb,var(--wash-ink) calc(var(--contact-progress) * 100%),var(--coral));
+}
+#archive.archive{background:var(--wash)!important}
+#about.about,main .contact-section,body>footer{background:var(--wash);color:var(--wash-ink)}
+.editorial-redesign body>header:not(.screen-nav){
+ background:color-mix(in srgb,var(--wash) 95%,transparent);color:var(--wash-ink);
+ transition:opacity .36s,transform .5s
+}
+.editorial-redesign body>header:not(.screen-nav) .brand:before{--coral:var(--wash-accent)}
+#about .about-copy h2:after,#about .about-copy .eyebrow:before{background:var(--wash-accent)}
+#about #bio,#about .about-copy .eyebrow,#about .about-signature small{
+ color:color-mix(in srgb,var(--wash-ink) calc(70% + 30% * var(--contact-progress)),var(--wash))
+}
+#about .text-link:not(:hover){
+ box-shadow:inset 0 0 0 1px rgb(16 17 18 / calc(1.5 * var(--contact-progress) * (1 - var(--contact-progress))));
+ background:color-mix(in srgb,#fff8ee calc(100% * var(--contact-progress)),var(--coral));
+ transition:color .25s
+}
 main .contact-section{padding-top:clamp(26px,3.4vw,70px)}
+.editorial-redesign body>header:not(.screen-nav) nav button:hover{background:var(--wash-ink);color:var(--wash)}
+main .contact-section .eyebrow,main .contact-section>button,body>footer a,body>footer .brand{color:inherit}
+body>footer{border-top:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+body>footer .owner-login{color:inherit;opacity:.92}
 main .contact-section>button{
  width:100%;gap:.18em;letter-spacing:-.064em;align-items:center;line-height:1.05;
  font-size:15.6vw;justify-content:start
@@ -1031,16 +1057,16 @@ main .contact-section>button{
 main .contact-section>button em{letter-spacing:-.045em}
 main .contact-section>button>span{
  flex:none;position:static;margin:0 .045em 0 auto;font-size:1em;color:transparent;
- line-height:0;width:.73em;aspect-ratio:1;background:#111;
+ line-height:0;width:.73em;aspect-ratio:1;background:var(--wash-ink);
  clip-path:polygon(12% 0,100% 0,100% 88%,91% 88%,91% 15%,6.4% 100%,0 93.6%,84.5% 9%,12% 9%)
 }
 main .contact-section>button:hover>span{transform:translate(4%,-4%)}
 #contact-dialog #copy-email{border-color:var(--mark)}
 #contact-dialog .dialog-close:hover{background:var(--mark);color:#121212}
-body>footer .brand-dot{color:var(--coral)}
+body>footer .brand-dot{color:var(--wash-accent)}
 @media(max-width:760px){
  #archive .folio-title{font-size:10.1vw}
- #about.about{--fade-height:74px;padding-bottom:106px}
+ #about.about{padding-bottom:88px}
  #about .text-link{font-size:14px;gap:20px;padding:12px 18px}
  #about .studio-portrait:before,#about .studio-portrait:after{border-width:2px 0 0 2px}
  #about .studio-portrait:after{border-width:0 2px 2px 0}

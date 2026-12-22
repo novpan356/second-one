@@ -289,7 +289,20 @@ if(!catalogue.some(p=>p.demo||p.video&&p.video===profile.demoVideo||!p.cover&&p.
  const backdrop=document.createElement('div');backdrop.id='collection-backdrop';backdrop.setAttribute('aria-hidden','true');document.body.prepend(backdrop);
  let palette='white',raf=0,mix=document.documentElement.dataset.siteTheme==='black'?1:0,last=0;const reduceSurface=matchMedia('(prefers-reduced-motion: reduce)');
  const smooth=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n)};
- function paint(now){raf=0;const dt=last?Math.min(.06,(now-last)/1000):1/60;last=now;const target=palette==='black'?1:0;mix=reduceSurface.matches?target:mix+(target-mix)*(1-Math.exp(-12*dt));if(Math.abs(mix-target)<.0001)mix=target;backdrop.style.setProperty('--surface-dark',mix);const rect=archive.getBoundingClientRect(),height=innerHeight,phase=smooth((height-rect.top)/(height*.8))*smooth(rect.bottom/(height*.8));backdrop.style.opacity=String(phase);document.documentElement.style.setProperty('--flow-dark',mix);document.documentElement.style.setProperty('--global-dark',mix);archive.dataset.backgroundProgress=phase.toFixed(4);if(mix!==target)request();}
+ const about=document.querySelector('#about'),contact=document.querySelector('main .contact-section'),footer=document.querySelector('body>footer');
+ let tint=0;
+ // Distance to the last scroll position keeps the end colour reachable on short phones.
+ function paintContact(dt){
+  const h=innerHeight,box=contact.getBoundingClientRect();
+  const end=footer.getBoundingClientRect().bottom-h;
+  const span=Math.max(1,h*.36,Math.min(h*.94,box.height+footer.offsetHeight,end-about.getBoundingClientRect().top+h*.16));
+  const goal=smooth((span-end)/(span*.93));
+  if(goal===tint)return;
+  tint=reduceSurface.matches||Math.abs(goal-tint)<.001?goal:tint+(goal-tint)*(1-Math.exp(-dt*16));
+  document.body.style.setProperty('--contact-progress',tint.toFixed(4));
+  if(tint!==goal)request();
+ }
+ function paint(now){raf=0;const dt=last?Math.min(.06,(now-last)/1000):1/60;last=now;paintContact(dt);const target=palette==='black'?1:0;mix=reduceSurface.matches?target:mix+(target-mix)*(1-Math.exp(-12*dt));if(Math.abs(mix-target)<.0001)mix=target;backdrop.style.setProperty('--surface-dark',mix);const rect=archive.getBoundingClientRect(),height=innerHeight,phase=smooth((height-rect.top)/(height*.8))*smooth(rect.bottom/(height*.8));backdrop.style.opacity=String(phase);document.documentElement.style.setProperty('--flow-dark',mix);document.documentElement.style.setProperty('--global-dark',mix);archive.dataset.backgroundProgress=phase.toFixed(4);if(mix!==target)request();}
  function request(){if(!raf)raf=requestAnimationFrame(paint)}
  function select(id){palette=id==='black'?'black':'white';archive.dataset.palette=palette;backdrop.dataset.palette=palette;document.documentElement.dataset.siteTheme=palette;document.documentElement.style.colorScheme=palette==='black'?'dark':'light';document.querySelectorAll('[data-archive-palette]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.archivePalette===palette)));document.querySelector('meta[name="theme-color"]')?.setAttribute('content',palette==='black'?'#171717':'#fff');window.dispatchEvent(new CustomEvent('portfolio-theme-change',{detail:palette}));request();}
  const globalControl=document.createElement('div');globalControl.className='global-theme-controls';
@@ -298,7 +311,12 @@ if(!catalogue.some(p=>p.demo||p.video&&p.video===profile.demoVideo||!p.cover&&p.
  let saved;try{saved=localStorage.getItem('ray-pan-archive-bw')}catch{}
  select(new URLSearchParams(location.search).get('palette')||saved||'white');
  document.addEventListener('click',e=>{const b=e.target.closest('[data-archive-palette]');if(!b)return;select(b.dataset.archivePalette);try{localStorage.setItem('ray-pan-archive-bw',palette)}catch{}});
- window.addEventListener('scroll',request,{passive:true});window.addEventListener('resize',request);window.addEventListener('load',request);window.addEventListener('portfolio-enter-progress',request);if(window.ResizeObserver)new ResizeObserver(request).observe(archive);request();
+ window.addEventListener('scroll',request,{passive:true});window.addEventListener('resize',request);window.addEventListener('load',request);window.addEventListener('portfolio-enter-progress',request);window.addEventListener('pageshow',request);
+ if(window.ResizeObserver){
+  const observer=new ResizeObserver(request);
+  [archive,about,contact,footer].forEach(el=>observer.observe(el));
+ }
+ request();
 })();
 window.PortfolioContent?.apply(profile);
 if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;image.className='camera-accent';image.alt='';document.querySelector('.camera-accent')?.replaceWith(image);}
