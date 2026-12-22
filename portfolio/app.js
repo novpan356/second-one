@@ -373,6 +373,7 @@ window.PortfolioContent?.apply(profile);
   if(!room.open){
    if(!room.style.getPropertyValue('--grain'))grain();
    savedMeta=meta.content;
+   root.style.setProperty('--ai-scrollbar',(innerWidth-root.clientWidth)+'px');
    root.classList.add('ai-lock');room.showModal();scroll.scrollTop=0;
    room.getBoundingClientRect();
   }
@@ -383,7 +384,7 @@ window.PortfolioContent?.apply(profile);
   showing=false;room.classList.remove('is-shown');meta.content=savedMeta;document.title=originalTitle;
   await Promise.allSettled(room.getAnimations().map(a=>a.finished));
   if(showing)return;
-  room.close();root.classList.remove('ai-lock');window.dispatchEvent(new Event('ai-room-closed'));
+  room.close();root.classList.remove('ai-lock');root.style.removeProperty('--ai-scrollbar');window.dispatchEvent(new Event('ai-room-closed'));
   const where=origin;
   if(where)where.focus({preventScroll:true});
   origin=null;
