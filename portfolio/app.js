@@ -1,5 +1,10 @@
 'use strict';
-const profile=window.PORTFOLIO, projects=profile.projects;
+const profile=window.PORTFOLIO;
+// Read the original studio's AIGC assignments until the owner chooses a specific collection.
+const legacyAI=new Set(profile.caseCategories?.find(c=>c.id==='aigc')?.projects.map(p=>p.projectId));
+const inAI=p=>p.kind==='video' && (p.showcase ? p.showcase==='ai' : legacyAI.has(p.id));
+const films=profile.projects.filter(p=>inAI(p)&&p.video&&!p.demo&&p.video!==profile.demoVideo);
+const projects=profile.projects.filter(p=>!inAI(p)&&(p.kind!=='video'||p.video));
 function localBlob(value){
  if(typeof value!=='string'||!value.startsWith('data:'))return value;
  const comma=value.indexOf(','),meta=value.slice(5,comma),bytes=atob(value.slice(comma+1));
@@ -8,7 +13,7 @@ function localBlob(value){
 }
 for(const key of ['aboutImage','cameraImage'])if(profile[key])profile[key]=localBlob(profile[key]);
 profile.atlas=localBlob(profile.atlas);profile.demoVideo=localBlob(profile.demoVideo);
-for(const p of projects){if(p.cover)p.cover=localBlob(p.cover);if(p.preview)p.preview=localBlob(p.preview);if(p.video)p.video=localBlob(p.video);}
+for(const p of [...projects,...films]){if(p.cover)p.cover=localBlob(p.cover);if(p.preview)p.preview=localBlob(p.preview);if(p.video)p.video=localBlob(p.video);}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const $=s=>document.querySelector(s), escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy=(key,fallback)=>window.PortfolioContent?.get(profile,key,fallback)??fallback;
@@ -19,7 +24,7 @@ function cover(p,extra='',full=false){
  const label=escapeHTML(p.title+' · '+type(p));
  if(!full&&p.preview)return `<span class="cover ${extra}"><img src="${escapeHTML(p.preview)}" alt="${label}" decoding="async" loading="${extra==='gallery'?'eager':'lazy'}" fetchpriority="low" draggable="false"></span>`;
  if(p.cover)return `<span class="cover ${extra}"${full&&p.preview?' style="background-image:url('+escapeHTML(p.preview)+');background-size:cover;background-position:center"':''}><img src="${escapeHTML(p.cover)}" alt="${label}" decoding="async" loading="${full?'eager':'lazy'}" draggable="false"></span>`;
- const [x,y]=p.cell;
+ if(!p.cell)return '<span class="cover"></span>';const [x,y]=p.cell;
  return `<span class="cover ${extra}"><svg viewBox="${x} ${y} 1 1" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${label}"><image href="${escapeHTML(profile.atlas)}" x="0" y="0" width="3" height="2" preserveAspectRatio="none"/></svg></span>`;
 }
 let filter='all',view='grid',query='',currentProject=null,modalSource=null,viewerScroll=0,zoomed=false,sharedAnimation=null,closing=false;
@@ -168,7 +173,7 @@ $('#search').addEventListener('input',e=>{query=e.target.value.trim().slice(0,10
 $('#contact-dialog').addEventListener('click',e=>{if(e.target!==e.currentTarget)return;const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();});
 for(const brand of document.querySelectorAll('.brand')){const node=[...brand.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);if(node)node.nodeValue=profile.name;}
 $('.hero-heading .eyebrow').textContent='PHOTOGRAPHY / FILM / VISUAL STORIES';$('#hero-name').textContent=profile.name;$('.about-signature>span').textContent=profile.name;$('.about-signature small').textContent=profile.role;if($('#footer-name'))$('#footer-name').textContent=profile.name;document.title=profile.name+' — '+copy('pageTitle','摄影与影像作品集');
-$('#bio').textContent=profile.bio;$('#year').textContent=new Date().getFullYear();$('#about-image').innerHTML=profile.aboutImage?`<span class="cover"><img src="${escapeHTML(profile.aboutImage)}" alt="${escapeHTML(profile.name)}" loading="lazy"></span>`:cover(projects.find(p=>p.id==='whisper')||projects.find(p=>p.kind==='image')||projects[0]);
+$('#bio').textContent=profile.bio;$('#year').textContent=new Date().getFullYear();$('#about-image').innerHTML=profile.aboutImage?`<span class="cover"><img src="${escapeHTML(profile.aboutImage)}" alt="${escapeHTML(profile.name)}" loading="lazy"></span>`:cover(projects.find(p=>p.kind==='image')||projects[0]);
 $('#total-count').textContent=String(projects.length).padStart(2,'0');document.querySelector('nav a span').textContent=String(projects.length).padStart(2,'0');
 for(const b of document.querySelectorAll('[data-filter]'))b.querySelector('sup').textContent=String(b.dataset.filter==='all'?projects.length:projects.filter(p=>p.kind===b.dataset.filter).length).padStart(2,'0');
 const featured=projects[0],featuredButton=$('.story-second [data-project]');
@@ -288,13 +293,166 @@ if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;im
  },{passive:true});
  function paint(now){raf=0;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;const rect=hero.getBoundingClientRect(),visible=rect.bottom>0&&rect.top<innerHeight;
   const header=$('body>header'),show=visible||mode==='wall'&&busy;header.style.opacity=show?'1':'0';header.style.transform=show?'none':'translateY(-30px)';header.inert=!show;
-  if(visible||busy){speed+=( (now<boostUntil?6:1)-speed)*Math.min(1,dt*5);[...bands.children].forEach((b,i)=>{const cycle=b.children[b.children.length/2].offsetTop-b.children[0].offsetTop;if(!reduced.matches&&!currentProject&&!document.hidden&&!b.matches(':hover')&&!b.contains(document.activeElement)){offsets[i]=(offsets[i]+dt*(i===1?-1:1)*(13+i*3)*speed+cycle)%cycle}b.style.transform=`translateY(${-offsets[i]}px)`})}
-  if((visible||busy)&&!document.hidden&&!reduced.matches)request();
+  if(visible||busy){speed+=( (now<boostUntil?6:1)-speed)*Math.min(1,dt*5);[...bands.children].forEach((b,i)=>{const cycle=b.children[b.children.length/2].offsetTop-b.children[0].offsetTop;if(!reduced.matches&&!currentProject&&!document.hidden&&!document.querySelector('#ai-room[open]')&&!b.matches(':hover')&&!b.contains(document.activeElement)){offsets[i]=(offsets[i]+dt*(i===1?-1:1)*(13+i*3)*speed+cycle)%cycle}b.style.transform=`translateY(${-offsets[i]}px)`})}
+  if((visible||busy)&&!document.hidden&&!reduced.matches&&!document.querySelector('#ai-room[open]'))request();
  }
  function request(){if(!raf)raf=requestAnimationFrame(paint)}
- ['resize','load','portfolio-enter-progress'].forEach(n=>window.addEventListener(n,request));document.addEventListener('visibilitychange',()=>{last=0;request()});reduced.addEventListener('change',request);request();
+ ['resize','load','portfolio-enter-progress','ai-room-closed'].forEach(n=>window.addEventListener(n,request));document.addEventListener('visibilitychange',()=>{last=0;request()});reduced.addEventListener('change',request);request();
  window.PortfolioRedesign={getState:()=>({mode,busy,wallSteps,speed,hold,gate:gate(),wallTop:top(hero),archiveTop:top(archive),offsets:[...offsets]}),transition};
 
 })();
 
 window.PortfolioContent?.apply(profile);
+
+// AI films are an independent screening room. Leave the wall and its filters mounted.
+(()=>{
+ if(!films.length)return;
+ const count=n=>String(n).padStart(2,'0'), root=document.documentElement;
+ const hash='#ai-films', meta=$('meta[name="theme-color"]'), originalTitle=document.title;
+ const years=[...new Set(films.map(p=>p.year).filter(Boolean))].sort();
+ const date=years.length>1?years[0]+' — '+years.at(-1):years[0]||'';
+ const links=[];
+ for(const host of [$('.wall-copy'),$('.filters')]){
+  const link=document.createElement('a');
+  link.href=hash;link.className='film-entry';link.setAttribute('aria-haspopup','dialog');
+  link.innerHTML='<i aria-hidden="true"></i>AI 影像 <span aria-hidden="true">↗</span>';
+  if(host.matches('.wall-copy'))host.querySelector('a:last-of-type').replaceWith(link);
+  else host.append(link);
+  links.push(link);
+ }
+ const room=document.createElement('dialog');
+ room.id='ai-room';room.setAttribute('aria-labelledby','ai-heading');
+ const back='<svg width="21" height="17" viewBox="0 0 21 17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 8.5H2m7-7-7 7 7 7"/></svg>';
+ const play='<svg width="19" height="22" viewBox="0 0 19 22" aria-hidden="true"><path fill="currentColor" d="M3 3Q3 1 5 2L18 10Q19.5 11 18 12L5 20Q3 21 3 19Z"/></svg>';
+ room.innerHTML=`
+ <div class="ai-sky" aria-hidden="true"><div class="ai-halo"></div><div class="ai-light"></div></div>
+ <div class="ai-scroll"><div class="ai-page">
+  <div class="ai-nav">
+   <span class="ai-wordmark">${escapeHTML(profile.name)}<sup>®</sup></span>
+   <button class="ai-return" autofocus>${back}返回作品集</button>
+  </div>
+  <div class="ai-layout">
+   <div class="ai-copy">
+    <div class="ai-kicker"><b></b> ${escapeHTML(date)}</div>
+    <h1 id="ai-heading" lang="en">AI <em>Films</em></h1>
+    <div class="ai-sub">AI 影像合集<sup>${count(films.length)}</sup></div>
+   </div>
+   <div class="ai-reel">${films.map((p,i)=>`
+    <button class="ai-film" aria-label="播放 ${escapeHTML(p.title+' '+p.english+' '+p.duration)}" style="--order:${Math.min(3,i)}">
+     <span class="ai-frame">
+      <img src="${escapeHTML(p.preview||p.cover)}" alt="" draggable="false" decoding="async">
+      <span class="ai-time">${escapeHTML(p.duration)}</span>
+      <span class="ai-play">${play}</span>
+     </span>
+     <span class="ai-caption"><strong>${escapeHTML(p.english||p.title)}</strong><small>${escapeHTML(p.year)}</small></span>
+    </button>`).join('')}</div>
+  </div>
+  <div class="ai-foot" aria-hidden="true"><span>RAY PAN &nbsp; / &nbsp; MOTION</span><b></b><i></i></div>
+ </div></div>`;
+ document.body.append(room);
+ const player=document.createElement('dialog');player.id='ai-player';player.setAttribute('aria-labelledby','ai-now');
+ player.innerHTML=`<div class="ai-nav"><button class="ai-stop" autofocus>${back}返回合集</button>
+ <div class="ai-controls"><button aria-label="上一部">${back}</button><span></span><button aria-label="下一部">${back}</button></div></div>
+ <div class="ai-screen"></div><div class="ai-details"><h2 id="ai-now"></h2><p></p></div>`;
+ document.body.append(player);
+ const screen=player.querySelector('.ai-screen'),controls=player.querySelector('.ai-controls'),scroll=room.querySelector('.ai-scroll');
+ controls.hidden=films.length<2;
+ let selected=0,origin=null,showing=false,savedMeta='',stopping=false,waiting=false;
+ function grain(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=170;
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  const noise=ctx.createImageData(170,170);
+  for(let i=0;i<noise.data.length;i+=4){
+   noise.data[i]=noise.data[i+1]=noise.data[i+2]=Math.random()*255;noise.data[i+3]=255;
+  }
+  ctx.putImageData(noise,0,0);room.style.setProperty('--grain','url('+canvas.toDataURL()+')');
+ }
+ function reveal(){
+  if(showing)return;
+  showing=true;
+  if(!room.open){
+   if(!room.style.getPropertyValue('--grain'))grain();
+   savedMeta=meta.content;
+   root.classList.add('ai-lock');room.showModal();scroll.scrollTop=0;
+   room.getBoundingClientRect();
+  }
+  room.classList.add('is-shown');meta.content='#080f22';document.title='AI 影像合集 — '+profile.name;
+ }
+ async function conceal(){
+  if(!showing)return;
+  showing=false;room.classList.remove('is-shown');meta.content=savedMeta;document.title=originalTitle;
+  await Promise.allSettled(room.getAnimations().map(a=>a.finished));
+  if(showing)return;
+  room.close();root.classList.remove('ai-lock');window.dispatchEvent(new Event('ai-room-closed'));
+  const where=origin;
+  if(where)where.focus({preventScroll:true});
+  origin=null;
+ }
+ function watch(i){
+  if(stopping)return;
+  selected=(i+films.length)%films.length;
+  const p=films[selected];
+  if(!player.open){player.showModal();player.getBoundingClientRect();player.classList.add('is-shown')}
+  controls.querySelector('span').textContent=count(selected+1)+' / '+count(films.length);
+  $('#ai-now').textContent=[p.english,p.title].filter(Boolean).join(' · ');
+  player.querySelector('p').textContent=[p.year,p.role,p.description].filter(Boolean).join('  /  ');
+  screen.querySelector('video')?.pause();
+  const video=document.createElement('video');video.controls=true;video.playsInline=true;video.poster=p.preview||p.cover;
+  video.setAttribute('controlslist','nodownload');video.setAttribute('aria-label',p.title);
+  video.oncontextmenu=e=>e.preventDefault();
+  video.onerror=()=>{
+   if(video.parentNode!==screen)return;
+   const retry=document.createElement('button');retry.textContent='影片加载失败，点击重试 ↻';
+   retry.onclick=()=>watch(selected);screen.replaceChildren(retry);
+  };
+  video.src=p.video;screen.replaceChildren(video);
+  video.play().catch(()=>{}); // Native controls remain available when autoplay is restricted.
+ }
+ async function stop(){
+  if(!player.open||stopping)return;
+  stopping=true;screen.querySelector('video')?.pause();player.classList.remove('is-shown');
+  await Promise.allSettled(player.getAnimations().map(a=>a.finished));
+  screen.replaceChildren();player.close();stopping=false;
+ }
+ player.querySelector('.ai-stop').onclick=stop;
+ player.oncancel=e=>{e.preventDefault();stop()};
+ controls.firstElementChild.onclick=()=>watch(selected-1);
+ controls.lastElementChild.onclick=()=>watch(selected+1);
+ player.onkeydown=e=>{
+  if(e.target.tagName!=='VIDEO'&&films.length>1&&['ArrowRight','ArrowLeft'].includes(e.key)){
+   e.preventDefault();watch(selected+(e.key==='ArrowRight'?1:-1));
+  }
+ };
+ room.querySelectorAll('.ai-film').forEach((button,i)=>button.onclick=()=>watch(i));
+ // No navigation or reload on entry. The original document remains at its exact position.
+ function openFrom(link){
+  if(showing||waiting)return;
+  origin=link;
+  try{history.pushState({aiRoom:true},'',hash)}catch{} // sandboxed editor preview
+  reveal();
+ }
+ function leave(){
+  if(waiting||!showing)return;
+  if(location.hash===hash&&history.state?.aiRoom){waiting=true;history.back();return}
+  if(location.hash===hash){
+   try{history.replaceState(null,'',location.pathname+location.search+'#archive')}catch{}
+  }
+  conceal();
+ }
+ function route(){
+  waiting=false;
+  if(location.hash===hash)reveal();
+  else{stop();conceal()}
+ }
+ for(const link of links)link.onclick=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+  e.preventDefault();openFrom(link);
+ };
+ room.querySelector('.ai-return').onclick=leave;
+ room.oncancel=e=>{e.preventDefault();leave()};
+ addEventListener('popstate',route);addEventListener('hashchange',route);
+ if(location.hash===hash){
+  scrollTo({top:$('#archive').getBoundingClientRect().top+scrollY,behavior:'instant'});
+  origin=links[1];reveal();
+ }
+})();
