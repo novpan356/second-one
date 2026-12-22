@@ -98,6 +98,15 @@ reduced.addEventListener('change',()=>{velocity=0;requestFrame();});document.add
 window.addEventListener('blur',()=>{dragging=false;velocity=0;});
 window.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||scrollPos-galleryTop>heroH*.45||scrollPos<galleryTop-vh*.2||currentProject||e.target.closest('button,a,input,.gallery-card'))return;const x=e.clientX/vw-.5;driftTarget=Math.abs(x)<.06?(driftTarget<0?-.035:.035):clamp(x*.4,-.2,.2);requestFrame();},{passive:true});
 const catalogue=[...projects,...films];
+const prints={blue:'419dbe93',wind:'61f4d7ba',bloom:'de7b1989',space:'6a97ff16',wild:'fbfebb2c'};
+const printSrc=p=>prints[p.id]&&p.video?.includes(prints[p.id])&&p.cover==='media/'+p.id+'-cover.png'?'stills/'+p.id+'.webp':p.preview||p.cover;
+document.addEventListener('error',e=>{
+ const el=e.target;
+ if(el.tagName==='IMG'&&el.getAttribute('src')?.startsWith('stills/')){
+  const p=find(el.getAttribute('src').split('/').pop().split('.')[0]);
+  if(p)el.src=p.preview||p.cover;
+ }
+},true);
 function groupOf(p){
  if(films.includes(p))return 'ai';
  if(p.kind==='image')return 'image';
@@ -134,23 +143,25 @@ function renderFilmStrip(){
   filmStrip.classList.toggle('single-preview',previews.length===1);
   filmStrip.innerHTML=`
    <a class="strip-link" href="#ai-films" aria-haspopup="dialog" aria-label="进入 AI 影像合集，共 ${films.length} 部">
-    <span class="strip-title">AI 影像<sup>${String(films.length).padStart(2,'0')}</sup></span>
-    <span class="strip-action">进入合集 <span aria-hidden="true">↗</span></span>
+    <span class="gate-count">AI 影像合集 &nbsp; / &nbsp; ${String(films.length).padStart(2,'0')}</span>
+    <span class="gate-name">AI <em>Films</em></span>
+    <span class="gate-action">进入合集 <span>↗</span></span>
    </a>
-   ${previews.map(p=>`<button class="strip-film" data-film-index="${films.indexOf(p)}" aria-haspopup="dialog" aria-label="播放 AI 影像 ${escapeHTML(p.english||p.title)} ${escapeHTML(p.duration)}">
+   <div class="gate-clips">${previews.map(p=>`<button class="strip-film" data-film-index="${films.indexOf(p)}" aria-haspopup="dialog" aria-label="播放 AI 影像 ${escapeHTML(p.english||p.title)} ${escapeHTML(p.duration)}">
     <img src="${escapeHTML(p.preview||p.cover)}" alt="" decoding="async" draggable="false">
     <span class="strip-meta"><i aria-hidden="true"></i><strong>${escapeHTML(p.english||p.title)}</strong><small>${escapeHTML(p.duration)}</small></span>
-   </button>`).join('')}`;
+   </button>`).join('')}</div>`;
  }
  return matches.length;
 }
 function renderProjects(){
  const list=filtered(),shown=list.length+renderFilmStrip(),holder=$('#projects');holder.className='project-grid'+(view==='list'?' list-view':'');
- holder.innerHTML=list.map(p=>{
+ holder.innerHTML=list.map((p,i)=>{
   const video=p.kind==='video',label=groupLabels[groupOf(p)],title=shortName(p);
-  return `<article class="project-card">
+  return `<article class="project-card" data-plate="${escapeHTML(p.id)}">
    <button class="project-image-button" data-project="${escapeHTML(p.id)}" data-grid-project="${escapeHTML(p.id)}" aria-label="${video?'播放':'查看'} ${escapeHTML(p.title)}">
-    <div class="project-thumb">${cover(p)}
+    <div class="project-thumb">${p.preview||p.cover?`<span class="cover"><img src="${escapeHTML(printSrc(p))}" alt="${escapeHTML(title)}" loading="lazy" decoding="async"></span>`:cover(p)}
+     <span class="plate-index">${String(projects.indexOf(p)+1).padStart(2,'0')}</span>
      ${video?`<span class="media-badge"><i></i>${escapeHTML(p.duration||'播放')}</span>`:''}
     </div>
    </button>
@@ -162,6 +173,9 @@ function renderProjects(){
    </div>
   </article>`;
  }).join('');
+ if(view==='list'||!list.length)holder.before(filmStrip);
+ else holder.firstElementChild.after(filmStrip);
+ holder.classList.toggle('with-gate',!filmStrip.hidden);
  $('#empty').hidden=shown>0;$('#shown-count').textContent=String(shown).padStart(2,'0')+' '+copy('selectedSuffix','SELECTED PROJECTS');$('#result-status').textContent=`显示 ${shown} 件作品`;
  document.querySelectorAll('[data-filter]').forEach(b=>{const active=b.dataset.filter===filter;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
 }
@@ -210,7 +224,7 @@ function fillDetail(p){
 }
 async function animateShared(p,source,opening=true){
  if(reduced.matches)return;
- const targetVisual=$('#detail-visual'),from=source?.getBoundingClientRect(),to=targetVisual.getBoundingClientRect();if(!from||from.width<5||from.bottom<0||from.top>innerHeight)return;
+ const targetVisual=$('#detail-visual'),from=source?.getBoundingClientRect(),to=targetVisual.getBoundingClientRect();if(source?.matches('.feature-play')||!from||from.width<5||from.bottom<0||from.top>innerHeight)return;
  const clone=document.createElement('div');clone.className='shared-cover';clone.innerHTML=cover(p);clone.style.width=to.width+'px';clone.style.height=to.height+'px';$('#project-dialog').append(clone);targetVisual.style.opacity='0';
  const a={transform:`translate(${from.left}px,${from.top}px) scale(${from.width/to.width},${from.height/to.height})`,borderRadius:'5px'},b={transform:`translate(${to.left}px,${to.top}px) scale(1,1)`,borderRadius:'4px'};
  sharedAnimation=clone.animate(opening?[a,b]:[b,a],{duration:opening?650:420,easing:opening?'cubic-bezier(.18,.72,.15,1)':'cubic-bezier(.4,0,.7,.2)',fill:'both'});
@@ -218,11 +232,11 @@ async function animateShared(p,source,opening=true){
 }
 async function openProject(p,trigger){
  if(!p||currentProject||performance.now()<ignoreClickUntil)return;
- detailList=trigger?.closest('#projects')?filtered():projects;
+ detailList=trigger?.closest('#projects')?filtered():trigger?.matches('.feature-play')?[...projects].sort((a,b)=>Number(b.id==='blue')-Number(a.id==='blue')):projects;
  const clicked=trigger?.closest('.project-card')?.querySelector('.project-image-button')||trigger;
  viewerScroll=scrollY;target=offset;velocity=0;dragging=false;modalSource=clicked?.querySelector('.project-thumb,.cover')||clicked;fillDetail(p);const dialog=$('#project-dialog');dialog.classList.remove('is-closing','theme-visible');dialog.showModal();document.body.classList.remove('viewer-closing');document.body.classList.add('viewer-open');fitDetailEnglish();requestAnimationFrame(()=>dialog.classList.add('theme-visible'));dialog.scrollTop=0;requestFrame();
  if(!reduced.matches)$('.detail-copy').animate([{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'none'}],{duration:650,easing:'ease-out'});
- if(trigger?.matches('.project-image-button,.wall-card')&&p.kind==='video'){
+ if(trigger?.matches('.project-image-button,.feature-play')&&p.kind==='video'){
   playVideo();
   if(!reduced.matches)$('#detail-visual').animate([{opacity:0,transform:'scale(.98)'},{opacity:1,transform:'none'}],{duration:430,easing:'ease-out'});
  }else await animateShared(p,modalSource,true);
@@ -292,72 +306,108 @@ if(!catalogue.some(p=>p.demo||p.video&&p.video===profile.demoVideo||!p.cover&&p.
 window.PortfolioContent?.apply(profile);
 if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;image.className='camera-accent';image.alt='';document.querySelector('.camera-accent')?.replaceWith(image);}
 
-// Editorial wall and category-driven case studies.
+// The first post-portrait scene is a manually cued, full-screen projector.
 (()=>{
- const hero=$('.hero'),story=$('#story');document.documentElement.classList.add('editorial-redesign');
- const wall=document.createElement('div');wall.className='wall-pin';hero.append(wall);
- const note=copy('wallTitle','让创意\n成为影像。');
- wall.innerHTML=`<div class="wall-copy"><p class="eyebrow">SELECTED WORK / ${new Date().getFullYear()}</p><h2>${escapeHTML(note)}</h2><p>${escapeHTML(profile.role||'摄影 / 编导 / 视频制作')}</p><p>${escapeHTML(profile.introFocus||'广告 / AIGC / 视觉叙事')}</p><a class="wall-link" href="#story">探索项目拆解 ↘</a><a href="#archive">全部作品 ↗</a></div><div class="wall-bands" aria-label="精选作品卡片墙"></div>`;
- const palette=['#88a8d1','#243041','#f5b279','#d95232'];
- const bands=wall.querySelector('.wall-bands');
- for(let col=0;col<3;col++){const band=document.createElement('div');band.className='wall-band';band.dataset.column=col;const works=projects.filter((_,i)=>i%3===col);const items=[];
-  items.push(`<div class="wall-color" style="background:${palette[col]}" aria-hidden="true"></div>`);
-  for(const [i,p]of works.entries()){items.push(`<button class="wall-card" data-project="${escapeHTML(p.id)}" aria-label="查看作品：${escapeHTML(p.title)}">${cover(p)}<span class="wall-caption">${escapeHTML(shortName(p))}</span>${p.kind==='video'?'<span class="wall-play" aria-hidden="true">▷</span>':''}</button>`);if(i%2===0)items.push(`<div class="wall-color" style="background:${palette[(col+i+3)%4]}" aria-hidden="true"></div>`)}
-  band.innerHTML=items.join('');bands.append(band);
- }
- const character=$('#character-story'),scene=$('#character-scene'),archive=$('#archive');
+ const hero=$('.hero'),story=$('#story'),character=$('#character-story'),scene=$('#character-scene'),archive=$('#archive');
+ document.documentElement.classList.add('editorial-redesign');
+ const wall=document.createElement('div');wall.className='wall-pin cinema';hero.append(wall);
+ hero.setAttribute('aria-labelledby','feature-title');
  story.hidden=true;story.setAttribute('aria-hidden','true');
- wall.querySelector('.wall-link').href='#archive';wall.querySelector('.wall-link').textContent='浏览全部作品 ↘';
- // Repeat complete columns so the installation loops without changing layout.
- const pause=document.createElement('button');
- pause.className='wall-pause';
- pause.setAttribute('aria-pressed','false');
- pause.setAttribute('aria-label','暂停卡片滚动');
- pause.innerHTML='<span aria-hidden="true"></span>';
- pause.onclick=()=>{const paused=pause.getAttribute('aria-pressed')!=='true';pause.setAttribute('aria-pressed',String(paused));pause.setAttribute('aria-label',paused?'继续卡片滚动':'暂停卡片滚动');request()};
- wall.append(pause);
- const counts=[...bands.children].map(b=>b.children.length);
- for(const [i,b] of [...bands.children].entries()){
-  const original=b.innerHTML;
-  b.innerHTML=original.repeat(5);
-  for(const item of [...b.children].slice(counts[i])){
-   item.setAttribute('aria-hidden','true');
-   if(item.tagName==='BUTTON')item.tabIndex=-1;
+ const arrow='<svg viewBox="0 0 28 24" width="24" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 12H26M16 2l10 10-10 10"/></svg>';
+ const titles={blue:['D50','OralCam'],wind:['Intensive','Whitening'],bloom:['C50','Flosser'],space:['D50','OralCam'],wild:['Y20','Pro']};
+ const reel=projects.slice().sort((a,b)=>Number(b.id==='blue')-Number(a.id==='blue'));
+ const num=n=>String(n).padStart(2,'0');
+ let cursor=0;
+ wall.innerHTML=`
+ <div class="projections" aria-hidden="true">${reel.map((p,i)=>`<div data-still="${escapeHTML(p.id)}" style="background-image:url('${escapeHTML(p.preview||p.cover)}')"><img src="${escapeHTML(printSrc(p))}" fetchpriority="${i?'low':'auto'}" decoding="async" alt=""></div>`).join('')}</div>
+ <div class="marquee">
+  <div class="feature-text" aria-live="polite">
+   <div class="feature-tag"></div>
+   <h2 id="feature-title"></h2>
+   <div class="feature-info"></div>
+  </div>
+  <button class="feature-play"><i></i><b>播放影片</b><small></small></button>
+ </div>
+ <div class="cue-panel" role="group" aria-label="切换精选作品">
+  <div class="cue-count"><span></span><i></i>${num(reel.length)}</div>
+  <div class="cue-frames">${reel.map((p,i)=>`<button data-cue="${i}" aria-label="切换到 ${escapeHTML(p.title)}">${cover(p)}</button>`).join('')}</div>
+  <button class="cue-prev" aria-label="上一部精选">${arrow}</button><button class="cue-next" aria-label="下一部精选">${arrow}</button>
+ </div>
+ <div class="wall-copy"><a href="#archive">${arrow}全部作品 <sup>${num(catalogue.length)}</sup></a>${films.length?'<a href="#ai-films">AI 影像</a>':''}</div>`;
+ const frames=wall.querySelector('.cue-frames'),play=wall.querySelector('.feature-play');
+ function cue(index,initial=false){
+  if(!reel.length){play.hidden=true;$('.cue-panel').hidden=true;$('#feature-title').textContent=profile.name;return}
+  cursor=(index+reel.length)%reel.length;
+  const p=reel[cursor],title=p.video?.includes(prints[p.id])?titles[p.id]:null;
+  const tag=$('.feature-tag'),credit=$('.feature-info');
+  tag.innerHTML='<i></i> SELECTED FILM &nbsp; / &nbsp; '+num(cursor+1);
+  $('#feature-title').innerHTML=title?`${title[0]} <em>${title[1]}</em>`:escapeHTML(shortName(p));
+  $('#feature-title').classList.toggle('long-name',!title||title[0].length>6);
+  credit.textContent=[shortName(p),groupLabels[groupOf(p)],p.year].filter(Boolean).join('　/　');
+  $('.cue-count span').textContent=num(cursor+1);
+  play.querySelector('small').textContent=p.duration||'';
+  play.querySelector('b').textContent=p.kind==='video'?'播放影片':'查看摄影';
+  play.dataset.project=p.id;
+  [...$('.projections').children].forEach((el,i)=>el.classList.toggle('current',i===cursor));
+  [...frames.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===cursor)));
+  const btn=frames.children[cursor];
+  frames.scrollTo({left:btn.offsetLeft-frames.clientWidth/2+btn.offsetWidth/2,behavior:initial||reduced.matches?'instant':'smooth'});
+  if(!initial&&Math.abs(hero.getBoundingClientRect().top)>2&&Math.abs(hero.getBoundingClientRect().top)<innerHeight*.55)scrollTo({top:top(hero),behavior:'instant'});
+  if(!initial&&!reduced.matches){
+   $('.feature-text').animate([{opacity:.05,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:660,easing:'cubic-bezier(.16,.8,.26,1)'});
   }
  }
+ cue(0,true);
+ frames.onclick=e=>{const b=e.target.closest('button');if(b)cue(Number(b.dataset.cue))};
+ $('.cue-prev').onclick=()=>cue(cursor-1);$('.cue-next').onclick=()=>cue(cursor+1);
+ if(reel.length<2)$('.cue-panel').hidden=true;
+ window.addEventListener('keydown',e=>{
+  if(!busy&&isWall()&&!ignore(e)&&!e.altKey&&!e.metaKey&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();cue(cursor+(e.key==='ArrowRight'?1:-1))}
+ });
+ let finger=null;
+ wall.addEventListener('touchstart',e=>{finger=e.touches.length===1&&!e.target.closest('button,a,.cue-frames')?e.touches[0]:null},{passive:true});
+ wall.addEventListener('touchend',e=>{if(!finger||busy)return;const t=e.changedTouches[0],dx=t.clientX-finger.clientX,dy=t.clientY-finger.clientY;finger=null;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.35)cue(cursor+(dx<0?1:-1))},{passive:true});
  const top=e=>e.getBoundingClientRect().top+scrollY;
  const gate=()=>top(character)+Math.max(0,character.offsetHeight-scene.offsetHeight)*.79;
  let mode='portrait',busy=false,wallSteps=0,lastWheel=-Infinity,lastInput=-Infinity,touchStart=null,touchUsed=false,touchBlocked=false,hold=false,raf=0,last=0,speed=1,settleUntil=0;
- const offsets=[0,80,150],activeAnimations=[];
+ const offsets=[],activeAnimations=[];
  const hint=document.createElement('button');hint.className='portrait-continue';hint.textContent='向下滑动，进入精选作品 ↓';hint.hidden=true;scene.append(hint);hint.onclick=()=>transition('wall');
  function animate(el,frames,duration,delay=0){if(!el||reduced.matches)return;const a=el.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});activeAnimations.push(a);return a}
  async function transition(destination){
   if(busy)return;busy=true;hold=false;hint.hidden=true;
   const toWall=destination==='wall',returning=toWall&&scrollY>=top(archive)-innerHeight*.7;
   const overlay=toWall?wall:archive,targetY=top(toWall?hero:archive),outgoing=returning?archive:toWall?scene:wall;
-  // Finish the outgoing content before revealing the next layout. The shared
-  // background stays opaque, so unrelated text and cards cannot cross through.
-  animate(outgoing,[{opacity:1},{opacity:0}],180);
-  await new Promise(r=>setTimeout(r,reduced.matches?0:190));
+  // While changing stages, dissolve the incoming surface over the previous one.
+  if(!toWall||returning)animate(outgoing,[{transform:'scale(1)'},{transform:'scale(.976)'}],700);
   const parent=overlay.parentNode,anchor=overlay.nextSibling,placeholder=document.createElement('div');
   placeholder.style.height=overlay.offsetHeight+'px';placeholder.setAttribute('aria-hidden','true');parent.insertBefore(placeholder,overlay);
   document.body.append(overlay);overlay.classList.add('stage-overlay');
-  if(toWall){mode='wall';wallSteps=0;speed=1;offsets.splice(0,3,0,80,150);
-   animate(wall.querySelector('.wall-copy'),[{opacity:0,transform:'translateX(-32px)'},{opacity:1,transform:'none'}],700,30);
-   [...bands.children].forEach((b,i)=>animate(b,[{opacity:0,translate:`0 ${(returning?-1:1)*(65+i*30)}px`},{opacity:1,translate:'0 0'}],760,40+i*70));
+  animate(overlay,[{opacity:0},{opacity:1}],630);
+  $('body>header').classList.toggle('screen-nav',toWall);
+  if(toWall){mode='wall';
+   animate($('.marquee'),[{opacity:0,translate:'0 32px'},{opacity:1,translate:'0 0'}],760,55);
+   animate($('.projections'),[{opacity:0,transform:'scale(1.055)'},{opacity:1,transform:'none'}],850);
+   animate($('.cue-panel'),[{opacity:0,translate:'0 18px'},{opacity:1,translate:'0 0'}],580,220);
   }else{
    animate(archive.querySelector('.archive-top'),[{opacity:0,translate:'0 25px'},{opacity:1,translate:'0 0'}],680,40);
    animate(archive.querySelector('.archive-toolbar'),[{opacity:0},{opacity:1}],600,70);
    if(!filmStrip.hidden)animate(filmStrip,[{opacity:0,translate:'0 18px'},{opacity:1,translate:'0 0'}],670,95);
    archive.querySelectorAll('.project-card').forEach((e,i)=>{if(i<10)animate(e,[{opacity:0,translate:`0 ${35+(i%5)*7}px`},{opacity:1,translate:'0 0'}],650,80+(i%5)*55)});
   }
-  request();await new Promise(r=>setTimeout(r,reduced.matches?0:1000));
+  request();await new Promise(r=>setTimeout(r,reduced.matches?0:910));
   overlay.classList.remove('stage-overlay');parent.insertBefore(overlay,anchor);placeholder.remove();
   scrollTo({top:targetY,behavior:'instant'});
   // Restore the outgoing element behind the now-opaque incoming stage.
   activeAnimations.splice(0).forEach(a=>a.cancel());
   await new Promise(requestAnimationFrame);
-  busy=false;mode=toWall?'wall':'archive';settleUntil=performance.now()+350;request();
+  busy=false;mode=toWall?'wall':'archive';settleUntil=performance.now()+160;
+  if(location.hash==='#archive'||location.hash==='#top'){
+   try{history.replaceState(history.state,'',toWall?'#top':'#archive')}catch{}
+  }
+  if(outgoing.contains(document.activeElement)){
+   overlay.tabIndex=-1;overlay.focus({preventScroll:true});
+  }
+  request();
  }
 
  function isWall(){return Math.abs(scrollY-top(hero))<Math.max(8,innerHeight*.25)}
@@ -374,9 +424,14 @@ if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;im
  document.addEventListener('click',e=>{if(busy){e.preventDefault();e.stopImmediatePropagation()}},true);
  window.addEventListener('wheel',e=>{if(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;const now=performance.now(),fresh=now-lastWheel>240;lastWheel=lastInput=now;handle(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),fresh,e)},{passive:false});
  window.addEventListener('touchstart',e=>{touchStart=e.touches.length===1?e.touches[0].clientY:null;touchUsed=touchBlocked=false},{passive:true});
- window.addEventListener('touchmove',e=>{if(touchStart===null||e.touches.length!==1)return;if(touchBlocked||busy){e.preventDefault();return}const d=touchStart-e.touches[0].clientY;if(Math.abs(d)<18)return;lastInput=performance.now();if(handle(d,!touchUsed,e))touchBlocked=true;touchUsed=true},{passive:false});
+ window.addEventListener('touchmove',e=>{if(touchStart===null||e.touches.length!==1)return;if(touchBlocked||busy){e.preventDefault();return}const d=touchStart-e.touches[0].clientY;
+ if(finger&&Math.abs(e.touches[0].clientX-finger.clientX)>Math.abs(d))return;
+ if(Math.abs(d)<18)return;lastInput=performance.now();if(handle(d,!touchUsed,e))touchBlocked=true;touchUsed=true},{passive:false});
  window.addEventListener('touchend',()=>{touchStart=null;lastInput=performance.now()},{passive:true});
  window.addEventListener('keydown',e=>{if(e.target.closest('button,a,input,textarea,select,dialog'))return;if(['ArrowDown','PageDown','ArrowUp','PageUp',' '].includes(e.key))handle((e.key==='ArrowUp'||e.key==='PageUp'||e.shiftKey?-1:1)*(e.key==='ArrowDown'||e.key==='ArrowUp'?50:innerHeight*.8),!e.repeat,e)});
+ const brand=$('body>header .brand');
+ brand.href='#top';brand.setAttribute('aria-label','返回精选放映');
+ brand.onclick=e=>{if(scrollY>=top(archive)-3&&!e.ctrlKey&&!e.metaKey){e.preventDefault();transition('wall')}};
  document.querySelector('header nav a[href="#archive"]').onclick=e=>{
   if(isWall()){e.preventDefault();transition('archive')}
  };
@@ -390,8 +445,7 @@ if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;im
  },{passive:true});
  function paint(now){raf=0;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;const rect=hero.getBoundingClientRect(),visible=rect.bottom>0&&rect.top<innerHeight;
   const header=$('body>header'),show=visible||rect.top<0||mode==='wall'&&busy;header.style.opacity=show?'1':'0';header.style.transform=show?'none':'translateY(-30px)';header.inert=!show;
-  if(visible||busy){[...bands.children].forEach((b,i)=>{const cycle=b.children[counts[i]].offsetTop-b.children[0].offsetTop;if(!reduced.matches&&pause.getAttribute('aria-pressed')!=='true'&&!currentProject&&!document.hidden&&!document.querySelector('#ai-room[open]')&&!b.matches(':hover')&&!b.contains(document.activeElement)){offsets[i]=(offsets[i]+dt*(i===1?-1:1)*(13+i*3)*speed+cycle)%cycle}b.style.transform=`translateY(${-offsets[i]}px)`})}
-  if((visible||busy)&&pause.getAttribute('aria-pressed')!=='true'&&!document.hidden&&!reduced.matches&&!document.querySelector('#ai-room[open]'))request();
+  if(!busy)header.classList.toggle('screen-nav',rect.bottom>header.offsetHeight/2&&rect.top<innerHeight);
  }
  function request(){if(!raf)raf=requestAnimationFrame(paint)}
  ['resize','load','portfolio-enter-progress','ai-room-closed'].forEach(n=>window.addEventListener(n,request));document.addEventListener('visibilitychange',()=>{last=0;request()});reduced.addEventListener('change',request);request();
@@ -400,7 +454,15 @@ if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;im
 })();
 
 window.PortfolioContent?.apply(profile);
-
+const mast=$('.archive-top>div');
+mast.insertAdjacentHTML('afterbegin','<div class="folio-title" lang="en"><em>Selected</em> Works</div>');
+$('.archive-intro').textContent=[...new Set(catalogue.map(p=>p.year).filter(Boolean))].sort().filter((v,i,a)=>!i||i===a.length-1).join(' — ');
+$('.about-copy .eyebrow').textContent='BEHIND THE CAMERA';
+if(profile.name.toUpperCase()==='RAY PAN')$('.about-copy h2').innerHTML='<span>Ray</span> <em>Pan</em>';else $('.about-copy h2').textContent=profile.name;
+$('.about-signature>span').textContent=profile.role;
+$('.about-signature small').textContent=profile.introFocus||'';
+$('.contact-section .eyebrow').textContent='CONTACT  /  项目合作';
+$('.contact-section button').innerHTML='Let’s <em>talk.</em> <span>↗</span>';
 // AI films are an independent screening room. Leave the wall and its filters mounted.
 (()=>{
  if(!films.length)return;
