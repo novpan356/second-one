@@ -97,12 +97,44 @@ $('#gallery-pause').addEventListener('click',()=>{userPaused=!userPaused;if(user
 reduced.addEventListener('change',()=>{velocity=0;requestFrame();});document.addEventListener('visibilitychange',()=>{documentVisible=!document.hidden;if(!documentVisible){cancelAnimationFrame(frame);frame=null;}else{lastTime=performance.now();requestFrame();}});
 window.addEventListener('blur',()=>{dragging=false;velocity=0;});
 window.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||scrollPos-galleryTop>heroH*.45||scrollPos<galleryTop-vh*.2||currentProject||e.target.closest('button,a,input,.gallery-card'))return;const x=e.clientX/vw-.5;driftTarget=Math.abs(x)<.06?(driftTarget<0?-.035:.035):clamp(x*.4,-.2,.2);requestFrame();},{passive:true});
-function filtered(){return projects.filter(p=>(filter==='all'||p.kind===filter)&&`${p.title} ${p.english} ${p.description} ${p.year} ${p.role}`.toLowerCase().includes(query.toLowerCase()));}
+const catalogue=[...projects,...films];
+const filmStrip=document.createElement('section');
+filmStrip.className='film-strip';
+filmStrip.setAttribute('aria-label','AI 影像精选');
+filmStrip.hidden=true;
+$('#projects').before(filmStrip);
+
+function matchesWork(p,extra=''){
+ return (filter==='all'||p.kind===filter)&&
+  `${p.title} ${p.english} ${p.description} ${p.year} ${p.role} ${extra}`.toLowerCase().includes(query.toLowerCase());
+}
+function filtered(){return projects.filter(p=>matchesWork(p))}
+function renderFilmStrip(){
+ const matches=films.filter(p=>matchesWork(p,'AI 影像合集 AI Films AIGC'));
+ filmStrip.hidden=!matches.length;
+ if(!matches.length)return 0;
+ const previews=matches.slice(0,2);
+ const key=previews.map(p=>p.id).join(',');
+ if(filmStrip.dataset.key!==key){
+  filmStrip.dataset.key=key;
+  filmStrip.classList.toggle('single-preview',previews.length===1);
+  filmStrip.innerHTML=`
+   <a class="strip-link" href="#ai-films" aria-haspopup="dialog" aria-label="进入 AI 影像合集，共 ${films.length} 部">
+    <span class="strip-title">AI 影像<sup>${String(films.length).padStart(2,'0')}</sup></span>
+    <span class="strip-action">进入合集 <span aria-hidden="true">↗</span></span>
+   </a>
+   ${previews.map(p=>`<button class="strip-film" data-film-index="${films.indexOf(p)}" aria-haspopup="dialog" aria-label="播放 AI 影像 ${escapeHTML(p.english||p.title)} ${escapeHTML(p.duration)}">
+    <img src="${escapeHTML(p.preview||p.cover)}" alt="" decoding="async" draggable="false">
+    <span class="strip-meta"><i aria-hidden="true"></i><strong>${escapeHTML(p.english||p.title)}</strong><small>${escapeHTML(p.duration)}</small></span>
+   </button>`).join('')}`;
+ }
+ return matches.length;
+}
 const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target);}}),{threshold:.06});
 function renderProjects(){
- const list=filtered(),holder=$('#projects');observer.disconnect();holder.className='project-grid'+(view==='list'?' list-view':'');
+ const list=filtered(),shown=list.length+renderFilmStrip(),holder=$('#projects');observer.disconnect();holder.className='project-grid'+(view==='list'?' list-view':'');
  holder.innerHTML=list.map(p=>`<article class="project-card ${reduced.matches||view==='list'?'':'reveal'}"><button class="project-image-button" data-project="${p.id}" data-grid-project="${p.id}" aria-label="查看${escapeHTML(type(p))}：${escapeHTML(p.title)}"><div class="project-thumb">${cover(p)}<span class="media-badge">${p.kind==='video'?'▷ '+escapeHTML(type(p)):escapeHTML(type(p))}${p.duration?' · '+escapeHTML(p.duration):''}</span><span class="thumb-arrow" aria-hidden="true">↗</span></div></button><div class="project-caption"><div><h3><a href="#project-${p.id}" data-project="${p.id}">${escapeHTML(p.title)}</a></h3><p class="project-subtitle">${escapeHTML(p.english)} / ${escapeHTML(type(p))}</p>${p.description?`<p class="project-summary">${escapeHTML(p.description)}</p>`:""}</div><span>${escapeHTML(p.year)}</span></div></article>`).join('');
- holder.querySelectorAll('.reveal').forEach(el=>observer.observe(el));$('#empty').hidden=list.length>0;$('#shown-count').textContent=String(list.length).padStart(2,'0')+' '+copy('selectedSuffix','SELECTED PROJECTS');$('#result-status').textContent=`显示 ${list.length} 件作品`;
+ holder.querySelectorAll('.reveal').forEach(el=>observer.observe(el));$('#empty').hidden=shown>0;$('#shown-count').textContent=String(shown).padStart(2,'0')+' '+copy('selectedSuffix','SELECTED PROJECTS');$('#result-status').textContent=`显示 ${shown} 件作品`;
  document.querySelectorAll('[data-filter]').forEach(b=>{const active=b.dataset.filter===filter;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
 }
 function announce(text){$('#announcement').textContent=text;}
@@ -174,8 +206,8 @@ $('#contact-dialog').addEventListener('click',e=>{if(e.target!==e.currentTarget)
 for(const brand of document.querySelectorAll('.brand')){const node=[...brand.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);if(node)node.nodeValue=profile.name;}
 $('.hero-heading .eyebrow').textContent='PHOTOGRAPHY / FILM / VISUAL STORIES';$('#hero-name').textContent=profile.name;$('.about-signature>span').textContent=profile.name;$('.about-signature small').textContent=profile.role;if($('#footer-name'))$('#footer-name').textContent=profile.name;document.title=profile.name+' — '+copy('pageTitle','摄影与影像作品集');
 $('#bio').textContent=profile.bio;$('#year').textContent=new Date().getFullYear();$('#about-image').innerHTML=profile.aboutImage?`<span class="cover"><img src="${escapeHTML(profile.aboutImage)}" alt="${escapeHTML(profile.name)}" loading="lazy"></span>`:cover(projects.find(p=>p.kind==='image')||projects[0]);
-$('#total-count').textContent=String(projects.length).padStart(2,'0');document.querySelector('nav a span').textContent=String(projects.length).padStart(2,'0');
-for(const b of document.querySelectorAll('[data-filter]'))b.querySelector('sup').textContent=String(b.dataset.filter==='all'?projects.length:projects.filter(p=>p.kind===b.dataset.filter).length).padStart(2,'0');
+$('#total-count').textContent=String(catalogue.length).padStart(2,'0');document.querySelector('nav a span').textContent=String(catalogue.length).padStart(2,'0');
+for(const b of document.querySelectorAll('[data-filter]'))b.querySelector('sup').textContent=String(b.dataset.filter==='all'?catalogue.length:catalogue.filter(p=>p.kind===b.dataset.filter).length).padStart(2,'0');
 const featured=projects[0],featuredButton=$('.story-second [data-project]');
 if(featured){featuredButton.dataset.project=featured.id;$('.story-second h2').textContent=featured.title+'。';$('.story-second .eyebrow').textContent=featured.kind==='video'?copy('featuredFilm','02 / FEATURED FILM'):copy('featuredPhoto','02 / FEATURED PHOTOGRAPH');$('.story-second>p:not(.eyebrow)').textContent=featured.description;featuredButton.firstChild.nodeValue=featured.kind==='video'?copy('viewFilm','查看短片 '):copy('viewPhoto','查看图片 ');$('.story-meta').textContent=featured.year+' / '+type(featured)+(profile.isDemo?' / DEMO':'');}
 else{featuredButton.disabled=true;$('.story-second h2').textContent='等待下一段故事。';}
@@ -255,6 +287,7 @@ if(profile.cameraImage){const image=new Image();image.src=profile.cameraImage;im
   }else{
    animate(archive.querySelector('.archive-top'),[{opacity:0,translate:'0 25px'},{opacity:1,translate:'0 0'}],680,40);
    animate(archive.querySelector('.archive-toolbar'),[{opacity:0},{opacity:1}],600,70);
+   if(!filmStrip.hidden)animate(filmStrip,[{opacity:0,translate:'0 18px'},{opacity:1,translate:'0 0'}],670,95);
    archive.querySelectorAll('.project-card').forEach((e,i)=>{if(i<10)animate(e,[{opacity:0,translate:`0 ${35+(i%5)*7}px`},{opacity:1,translate:'0 0'}],650,80+(i%5)*55)});
   }
   request();await new Promise(r=>setTimeout(r,reduced.matches?0:1000));
@@ -449,6 +482,15 @@ window.PortfolioContent?.apply(profile);
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
   e.preventDefault();openFrom(link);
  };
+ // Keep the archive mounted when a selection is played directly.
+ filmStrip.addEventListener('click',e=>{
+  const target=e.target.closest('.strip-link,.strip-film');
+  if(!target||showing||waiting)return;
+  if(target.tagName==='A'&&(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey))return;
+  e.preventDefault();
+  openFrom(target);
+  if(target.matches('.strip-film'))watch(Number(target.dataset.filmIndex));
+ });
  room.querySelector('.ai-return').onclick=leave;
  room.oncancel=e=>{e.preventDefault();leave()};
  addEventListener('popstate',route);addEventListener('hashchange',route);
